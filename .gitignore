@@ -1,0 +1,4 @@
+.venv/
+.venv-win/
+build/
+__pycache__/

@@ -1,0 +1,24 @@
+name: Test and build
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run Python tests
+        run: make test
+      - name: Compile the Kubeflow pipeline
+        run: |
+          python -m pip install -r requirements.txt
+          make compile SDK_PYTHON=python
+      - name: Build and smoke-test the Docker image
+        run: |
+          make image
+          docker run --rm flower-demo:1.0 python -m flower_demo.tasks prepare --training /tmp/train.json --testing /tmp/test.json

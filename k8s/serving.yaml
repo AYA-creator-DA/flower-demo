@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flower-model
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flower-model-publisher
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["flower-model"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flower-model-publisher
+subjects:
+  - kind: ServiceAccount
+    name: pipeline-runner
+    namespace: kubeflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flower-model-publisher
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flower-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flower-api
+  template:
+    metadata:
+      labels:
+        app: flower-api
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: flower-demo:1.0
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+          volumeMounts:
+            - name: model
+              mountPath: /model
+              readOnly: true
+      volumes:
+        - name: model
+          configMap:
+            name: flower-model
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flower-api
+spec:
+  selector:
+    app: flower-api
+  ports:
+    - port: 8000
+      targetPort: http
